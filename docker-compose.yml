@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATABASE_PATH: /app/data/bolosahayak.db
+    volumes:
+      - complaint_data:/app/data
+volumes:
+  complaint_data:
+

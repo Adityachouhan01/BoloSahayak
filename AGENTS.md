@@ -1,0 +1,2 @@
+# BoloSahayak project instructions
+One core flow only: multilingual civic complaint registration with voice-first interaction and text fallback. React/Vite, Express, SQLite, no keys. Collect category, description, city and area; review and explicitly confirm before persistence. Support correction/cancel and duplicate-safe registration. Clearly disclose local prototype, never municipal submission. Test each phase, report limitations, do not push without approval.

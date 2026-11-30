@@ -1,9 +1,9 @@
-import {env, pipeline} from '/speech-runtime/transformers.min.js';
+import {env, pipeline} from './speech-runtime/transformers.min.js';
 
 env.allowLocalModels = true;
 env.allowRemoteModels = false;
-env.localModelPath = '/models/';
-env.backends.onnx.wasm.wasmPaths = '/speech-runtime/';
+env.localModelPath = new URL('./models/', self.location.href).href;
+env.backends.onnx.wasm.wasmPaths = new URL('./speech-runtime/', self.location.href).href;
 env.backends.onnx.wasm.numThreads = 1;
 let recognizer;
 self.onmessage = async ({data}) => {
@@ -20,5 +20,6 @@ self.onmessage = async ({data}) => {
     self.postMessage({error:String(error.message || error)});
   }
 };
+
 
 

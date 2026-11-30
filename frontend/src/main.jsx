@@ -1,3 +1,4 @@
+import { pagesApi } from './pagesApi.js';
 import { localMicrophone } from './localMicrophone.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -53,6 +54,7 @@ const LOCALE    = { en: 'en-IN', hi: 'hi-IN', mix: 'hi-IN' };
 const LANG_IDX  = { en: 0, hi: 1, mix: 2 };
 
 async function api(path, body) {
+  if (import.meta.env.VITE_PAGES_DEMO === 'true') return pagesApi(path, body);
   const r = await fetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -263,7 +265,7 @@ function App() {
         </div>
 
         <p className="welcome-disclaimer">
-          <ShieldCheck size={13} /> {LABELS.en.disclaimer}
+          <ShieldCheck size={13} /> {LABELS.en.disclaimer} {import.meta.env.VITE_PAGES_DEMO === 'true' && 'Confirmed demos are saved only in this browser. Use sample details.'}
         </p>
       </div>
     );

@@ -36,7 +36,7 @@ export function localMicrophone({lang, status, listening, result, done}) {
           if(cancelled)return;
           const samples=audio.getChannelData(0);
           if(!samples.some(v=>Math.abs(v)>0.003))throw Error('No sound detected. Check your microphone and try again.');
-          worker??=new Worker('/transcribe.worker.js',{type:'module'});
+          worker??=new Worker(import.meta.env.BASE_URL + 'transcribe.worker.js',{type:'module'});
           worker.onmessage=({data})=>{
             if(cancelled)return;
             if(data.error){console.error(data.error);status('Local speech processing failed. Please retry.')}
@@ -58,4 +58,5 @@ export function localMicrophone({lang, status, listening, result, done}) {
   }
   return {run,stop,abort};
 }
+
 

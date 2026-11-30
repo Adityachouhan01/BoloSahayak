@@ -1,0 +1,156 @@
+name: Universal Frontend Deployment
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Detect and build project
+        id: build
+        shell: bash
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -e
+
+          echo "Searching for frontend project..."
+
+          PROJECT_DIR=""
+
+          while IFS= read -r file; do
+            if node -e '
+              const p = require(process.argv[1]);
+              process.exit(p.scripts?.build ? 0 : 1);
+            ' "$(realpath "$file")"; then
+              PROJECT_DIR="$(dirname "$file")"
+              break
+            fi
+          done < <(
+            find . -maxdepth 5 \
+              \( -name node_modules -o -name .git \
+              -o -name dist -o -name build \) -prune \
+              -o -name package.json -type f -print |
+              awk '{print length, $0}' |
+              sort -n |
+              cut -d" " -f2-
+          )
+
+          if [ -n "$PROJECT_DIR" ]; then
+            echo "Build project detected: $PROJECT_DIR"
+
+            cd "$PROJECT_DIR"
+
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+
+            export PUBLIC_URL="$SITE_URL"
+
+            if [ -x node_modules/.bin/vite ]; then
+              npm run build -- --base="${BASE_PATH%/}/"
+            else
+              npm run build
+            fi
+
+            OUTPUT_DIR=""
+
+            for dir in dist build out public; do
+              if [ -f "$dir/index.html" ] && [ "$dir" != "public" ]; then
+                OUTPUT_DIR="$(realpath "$dir")"
+                break
+              fi
+            done
+
+            if [ -z "$OUTPUT_DIR" ]; then
+              echo "::error::Build completed but no supported output directory contains index.html"
+              exit 1
+            fi
+
+          else
+            echo "Searching for static website..."
+
+            INDEX_FILE=$(find . -maxdepth 6 \
+              \( -name node_modules -o -name .git \
+              -o -name .github -o -name src \) -prune \
+              -o -name index.html -type f -print |
+              awk '{print length, $0}' |
+              sort -n |
+              cut -d" " -f2- |
+              head -n 1)
+
+            if [ -z "$INDEX_FILE" ]; then
+              echo "::error::No index.html found."
+              exit 1
+            fi
+
+            OUTPUT_DIR="$(realpath "$(dirname "$INDEX_FILE")")"
+          fi
+
+          echo "Deployment directory: $OUTPUT_DIR"
+
+          mkdir -p "$RUNNER_TEMP/pages-site"
+
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='.env*' \
+            --exclude='*.pem' \
+            --exclude='*.key' \
+            "$OUTPUT_DIR/" "$RUNNER_TEMP/pages-site/"
+
+          touch "$RUNNER_TEMP/pages-site/.nojekyll"
+
+          test -f "$RUNNER_TEMP/pages-site/index.html"
+
+          echo "path=$RUNNER_TEMP/pages-site" >> "$GITHUB_OUTPUT"
+
+          echo "Website ready for deployment!"
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ steps.build.outputs.path }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
